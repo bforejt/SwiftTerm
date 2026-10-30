@@ -616,6 +616,8 @@ struct FrameViewState: Sendable {
     /// The view's "highlight all matches" option. The render owner reads the
     /// option only from here.
     let highlightsAllSearchMatches: Bool
+    let rowDecorationProvider: (any TerminalRowDecorationProvider)?
+    let rowDecorationGeneration: UInt64
 
     // What SnapshotRenderContext reads, plus the geometry the frame tick uses
     // to compute its dirty region.
@@ -658,6 +660,8 @@ struct FrameViewState: Sendable {
         textBlinkVisible = view.textBlinkVisible
         notifyUpdateChanges = view.notifyUpdateChanges
         highlightsAllSearchMatches = view.highlightsAllSearchMatches
+        rowDecorationProvider = view.rowDecorationProvider
+        rowDecorationGeneration = view.rowDecorationGeneration
 
         fonts = view.frameCaptureCache.fonts(for: view)
         cellDimension = view.cellDimension

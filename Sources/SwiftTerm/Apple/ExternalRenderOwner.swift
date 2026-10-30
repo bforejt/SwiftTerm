@@ -149,6 +149,9 @@ extension FrameViewState {
         textBlinkVisible = true
         notifyUpdateChanges = false
         highlightsAllSearchMatches = false
+        // An external frame has no row decoration provider (TerminalRowDecoration).
+        rowDecorationProvider = nil
+        rowDecorationGeneration = 0
         fonts = view.frameFonts()
         cellDimension = view.cellDimension
         viewBounds = view.bounds
