@@ -236,7 +236,8 @@ struct MousePointerShapeTests {
         let (terminal, delegate) = makeTerminal()
         // Turn on 8-bit controls (S8C1T: ESC SP G).
         terminal.feed(text: "\(esc) G")
-        #expect(terminal.cc.send8bit)
+        // FalconTerm fork: S8C1T is ignored, so replies stay 7-bit either way.
+        #expect(!terminal.cc.send8bit)
 
         // BEL request -> 7-bit introducer + BEL reply.
         terminal.feed(text: "\(esc)]22;?text\u{7}")
