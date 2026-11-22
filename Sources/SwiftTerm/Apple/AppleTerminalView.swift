@@ -1917,6 +1917,13 @@ extension TerminalView {
         
         var didResize = false
         withTerminal { terminal in
+            // This size is newer than any a live resize queued, including one
+            // a frame has already taken from the mailbox: without this, the
+            // next frame restored the older size over this one (a full-screen
+            // exit left the grid at the 2 rows of a short layout queued
+            // mid-transition). Under the terminal lock, so a frame applies its
+            // size either before this resize or not at all.
+            renderOwner.mailbox.supersedeQueuedSizes()
             if newCols != terminal.cols || newRows != terminal.rows {
                 selection.active = false
                 terminal.resize(
@@ -2081,17 +2088,14 @@ extension TerminalView {
         }
         cellDimension = computeFontDimensions()
         refreshCachedViewState()
+        // Also supersedes any counts a live resize queued (or a frame has
+        // taken) measured with the old cell size.
         processSizeChange(newSize: frame.size)
         // Core Graphics draws from the frame snapshot. If the grid still has
         // the same row and column counts, a size change leaves no dirty rows;
         // request a full frame after the snapshot has the new cell geometry.
         withTerminal { $0.updateFullScreen() }
-        // A live resize may have queued counts measured with the old cell
-        // size (or a frame may already be applying them), and the next frame
-        // would restore them over the ones just set. Queue the corrected
-        // counts in their place; if they match, the frame only updates the
-        // pixel geometry.
-        queueSizeChange(newSize: frame.size)
+        frameDriver?.markDirty()
         updateCaretView()
         #if os(macOS)
         needsDisplay = true
@@ -4629,6 +4633,10 @@ extension TerminalView {
     {
         let cellPixels = currentCellPixelSize()
         withTerminal { terminal in
+            // Newer than any size queued before it (see `processSizeChange`):
+            // a font change or a host's resize must not be undone by the
+            // next frame.
+            renderOwner.mailbox.supersedeQueuedSizes()
             terminal.resize(
                 cols: cols,
                 rows: rows,

@@ -14,6 +14,8 @@ import CoreGraphics
 private struct FramePreparationRequest: Sendable {
     let viewState: FrameViewState
     let pendingSize: FrameTerminalSize?
+    /// The mailbox's size generation when `pendingSize` was queued.
+    let pendingSizeGeneration: UInt64
     let notifyAccessibility: Bool
 #if os(macOS)
     let updateScroller: Bool
@@ -29,6 +31,7 @@ final class TerminalRenderMailbox: Sendable {
     private struct State {
         var latestViewState: FrameViewState?
         var pendingSize: FrameTerminalSize?
+        var pendingSizeGeneration: UInt64 = 0
         var suppressAccessibility = false
         var blinkRows: [Int] = []
 #if os(macOS)
@@ -38,14 +41,37 @@ final class TerminalRenderMailbox: Sendable {
 
     private let state = Locked(State())
 
+    /// Counts the synchronous resizes. A queued size carries the count at
+    /// the time it was queued, and a frame applies it only if no synchronous
+    /// resize came after. A leaf lock of its own: the frame path reads it
+    /// while it holds the terminal lock, and nothing is taken inside it.
+    private let sizeGeneration = Locked<UInt64>(0)
+
     func publish (_ viewState: FrameViewState) {
         state.withLock { $0.latestViewState = viewState }
     }
 
     func queueSize (cols: Int, rows: Int) {
+        let generation = currentSizeGeneration()
         state.withLock {
             $0.pendingSize = FrameTerminalSize(cols: cols, rows: rows)
+            $0.pendingSizeGeneration = generation
         }
+    }
+
+    /// A synchronous resize: every size queued before it, or already taken
+    /// by a frame that has not applied it yet, is out of date.
+    func supersedeQueuedSizes () {
+        sizeGeneration.withLock { $0 &+= 1 }
+    }
+
+    func currentSizeGeneration () -> UInt64 {
+        sizeGeneration.withLock { $0 }
+    }
+
+    /// Whether a size waits in the mailbox (tests).
+    var hasPendingSize: Bool {
+        state.withLock { $0.pendingSize != nil }
     }
 
     func setAccessibilityNotification (_ shouldNotify: Bool) {
@@ -77,12 +103,14 @@ final class TerminalRenderMailbox: Sendable {
             let request = FramePreparationRequest(
                 viewState: viewState,
                 pendingSize: state.pendingSize,
+                pendingSizeGeneration: state.pendingSizeGeneration,
                 notifyAccessibility: !state.suppressAccessibility,
                 updateScroller: state.updateScroller)
 #else
             let request = FramePreparationRequest(
                 viewState: viewState,
                 pendingSize: state.pendingSize,
+                pendingSizeGeneration: state.pendingSizeGeneration,
                 notifyAccessibility: !state.suppressAccessibility)
 #endif
             state.pendingSize = nil
@@ -522,8 +550,11 @@ final class TerminalRenderOwner: Sendable {
 #endif
 
         var update: TerminalView.PreparedFrame? = terminal.terminalLock.withLock {
+            // A synchronous resize after the size was queued supersedes it.
+            let pendingSize = request.pendingSizeGeneration == mailbox.currentSizeGeneration()
+                ? request.pendingSize : nil
             let resizedTo = applyPendingSize(
-                request.pendingSize,
+                pendingSize,
                 cellPixelWidth: request.viewState.cellPixelWidth,
                 cellPixelHeight: request.viewState.cellPixelHeight,
                 terminal: terminal,

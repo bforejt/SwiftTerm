@@ -1745,6 +1745,8 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
         if inLiveResize {
             queueSizeChange(newSize: frame.size)
         } else {
+            // Supersedes any size a live resize queued before it (see
+            // `processSizeChange`).
             _ = processSizeChange(newSize: frame.size)
         }
 #if canImport(MetalKit)
@@ -1763,6 +1765,19 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
         invalidateTerminalContents()
 #endif
         updateCursorPosition()
+    }
+
+    /// Asks for a frame when a live resize ends, so the size the drag queued
+    /// last is applied even if nothing else is drawing.
+    ///
+    /// Not a synchronous resize to the current frame: when the live resize
+    /// ends the frame may still be a transient one (a full-screen exit lays
+    /// the view out short for a moment), and resizing to it reflows the
+    /// screen (an alternate screen cut to 2 lines, the cursor moved to the
+    /// top) before the final layout arrives.
+    open override func viewDidEndLiveResize() {
+        super.viewDidEndLiveResize()
+        frameDriver?.markDirty()
     }
 
     public override func resizeSubviews(withOldSize oldSize: NSSize) {
