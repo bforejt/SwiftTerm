@@ -57,7 +57,9 @@ class SixelDcsHandler : DcsHandler {
         data = []
         pixels = []
         palette = [:]
-        invalid = false
+        // The host can turn inline images off: the sequence is consumed and
+        // dropped without being buffered or decoded.
+        invalid = !terminal.options.enableInlineImages
         pixelWrites = 0
     }
     

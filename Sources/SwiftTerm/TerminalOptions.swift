@@ -220,6 +220,16 @@ public struct TerminalOptions: Sendable {
     /// check also applies.
     public var enableRectangularAreaChecksum: Bool = TerminalOptions.defaultEnableRectangularAreaChecksum
 
+    /// Display inline images: iTerm2's OSC 1337 `File=…;inline=1` and Sixel.
+    ///
+    /// When this is false, the terminal drops both without decoding them, so a
+    /// remote program cannot hand image data to the platform's image decoders
+    /// (on Apple platforms `NSImage`/`UIImage`, which accept PDF, EPS, PSD and
+    /// other formats and place no limit on decoded size). The default is true.
+    /// FalconTerm backport (beta.5 security sweep, S1); upstream main instead
+    /// limits the formats and sizes it decodes.
+    public var enableInlineImages: Bool = true
+
     #if DEBUG
     static let defaultEnableRectangularAreaChecksum = true
     #else

@@ -3907,6 +3907,10 @@ open class Terminal {
             if kv["inline"] != "1" {
                 break
             }
+            // The host can turn inline images off; drop the payload undecoded.
+            guard options.enableInlineImages else {
+                return
+            }
             
             guard let imgData = terminalBase64Decode(data [colonIdx+1..<data.endIndex]) else {
                 return

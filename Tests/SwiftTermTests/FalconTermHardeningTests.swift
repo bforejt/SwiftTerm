@@ -106,4 +106,37 @@ struct FalconTermHardeningTests {
         #expect(!TerminalOptions.default.enableRectangularAreaChecksum)
         #endif
     }
+
+    // MARK: - Inline images
+
+    // A 1x1 PNG; its bytes don't matter, the delegate only counts calls.
+    private let pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="
+    private var sixel: String { "\(esc)P0;0;0q#0;2;100;0;0#0~~~\(esc)\\" }
+
+    @Test func inlineImagesAreShownByDefault() {
+        let (terminal, delegate) = make()
+        terminal.feed(text: "\(esc)]1337;File=inline=1:\(pngBase64)\u{7}")
+        terminal.feed(text: sixel)
+        #expect(delegate.images == 1)
+        #expect(delegate.bitmaps == 1)
+    }
+
+    @Test func turnedOffInlineImagesAreDroppedUndecoded() {
+        let (terminal, delegate) = make { $0.enableInlineImages = false }
+        terminal.feed(text: "\(esc)]1337;File=inline=1:\(pngBase64)\u{7}")
+        terminal.feed(text: sixel)
+        #expect(delegate.images == 0)
+        #expect(delegate.bitmaps == 0)
+        // The terminal keeps working after the dropped sequences.
+        terminal.feed(text: "ok")
+        #expect(TerminalTestHarness.lineText(buffer: terminal.buffer, row: 0)?.hasPrefix("ok") == true)
+    }
+
+    @Test func theSwitchCanChangeAtRunTime() {
+        let (terminal, delegate) = make { $0.enableInlineImages = false }
+        terminal.feed(text: sixel)
+        terminal.options.enableInlineImages = true
+        terminal.feed(text: sixel)
+        #expect(delegate.bitmaps == 1)
+    }
 }
