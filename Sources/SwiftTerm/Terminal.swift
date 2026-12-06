@@ -5147,12 +5147,12 @@ open class Terminal {
             // https://marc.info/?l=bugtraq&m=104612710031920&w=2
             sendResponse (cc.OSC, "l", cc.ST)
         case [22, 0], [22, 0, 0]:
-            terminalTitleStack = terminalTitleStack + [terminalTitle]
-            terminalIconStack = terminalIconStack + [iconTitle]
+            Self.pushTitleStack(&terminalTitleStack, value: terminalTitle)
+            Self.pushTitleStack(&terminalIconStack, value: iconTitle)
         case [22, 1]:
-            terminalIconStack = terminalIconStack + [iconTitle]
+            Self.pushTitleStack(&terminalIconStack, value: iconTitle)
         case [22, 2]:
-            terminalTitleStack = terminalTitleStack + [terminalTitle]
+            Self.pushTitleStack(&terminalTitleStack, value: terminalTitle)
         case [23, 0], [23, 0, 0]:
             if let nt = terminalTitleStack.last {
                 terminalTitleStack = terminalTitleStack.dropLast()
@@ -8854,6 +8854,19 @@ open class Terminal {
     var iconTitle: String = ""                  // The Xterm minimized window title
     var terminalTitleStack: [String] = []
     var terminalIconStack: [String] = []
+
+    /// The deepest the title and icon stacks (XTPUSHTITLE, `CSI 22 t`) grow.
+    /// A push to a full stack drops the oldest entry, as upstream main does
+    /// (FalconTerm backport; without a cap, each push copied the whole stack,
+    /// so a stream of pushes cost quadratic time and unbounded memory).
+    static let maximumTitleStackDepth = 64
+
+    static func pushTitleStack(_ stack: inout [String], value: String) {
+        if stack.count >= maximumTitleStackDepth {
+            stack.removeFirst(stack.count - maximumTitleStackDepth + 1)
+        }
+        stack.append(value)
+    }
     
     public func setTitle (text: String)
     {
