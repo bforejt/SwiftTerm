@@ -66,5 +66,44 @@ struct FalconTermHardeningTests {
         terminal.feed(text: "\(esc)]2;other\u{7}\(esc)[23;2t")
         #expect(terminal.terminalTitle == "t\(Terminal.maximumTitleStackDepth + 2)")
     }
-}
 
+    // MARK: - DECRQCRA
+
+    private func checksumRequest(_ terminal: Terminal, rows: Int, cols: Int) {
+        terminal.feed(text: "\(esc)[7;1;1;1;\(rows);\(cols)*y")
+    }
+
+    @Test func aDisabledChecksumAnswersZero() {
+        let (terminal, delegate) = make { $0.enableRectangularAreaChecksum = false }
+        terminal.feed(text: "secret")
+        checksumRequest(terminal, rows: 1, cols: 6)
+        #expect(delegate.replies == "\(esc)P7!~0000\(esc)\\")
+    }
+
+    @Test func anEnabledChecksumAnswersTheContents() {
+        let (terminal, delegate) = make { $0.enableRectangularAreaChecksum = true }
+        terminal.feed(text: "A")
+        checksumRequest(terminal, rows: 1, cols: 1)
+        #expect(delegate.replies == "\(esc)P7!~0041\(esc)\\")
+    }
+
+    @Test func aScreenOfHighCodePointsDoesNotOverflowTheChecksum() {
+        // 4,000 cells of U+10FFFD sum to more than UInt32.max; before the
+        // fix this trapped.
+        let delegate = ImageRecordingDelegate()
+        var options = TerminalOptions(cols: 80, rows: 50)
+        options.enableRectangularAreaChecksum = true
+        let terminal = Terminal(delegate: delegate, options: options)
+        terminal.feed(text: String(repeating: "\u{10FFFD}", count: 80 * 50 - 1))
+        checksumRequest(terminal, rows: 50, cols: 80)
+        #expect(delegate.replies.hasPrefix("\(esc)P7!~"))
+    }
+
+    @Test func theChecksumIsOffInReleaseBuildsByDefault() {
+        #if DEBUG
+        #expect(TerminalOptions.default.enableRectangularAreaChecksum)
+        #else
+        #expect(!TerminalOptions.default.enableRectangularAreaChecksum)
+        #endif
+    }
+}

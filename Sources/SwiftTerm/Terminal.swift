@@ -4840,7 +4840,11 @@ open class Terminal {
         let rid = pars.count > 0 ? pars [0] : 1
         let _ = pars.count > 1 ? pars [1] : 0
         var result = "0000"
-        if (tdel?.isProcessTrusted(source: self) ?? false) && pars.count > 2 {
+        // A program can use this to read back the screen one cell at a time, so
+        // the checksum is computed only when the host enables it with
+        // `enableRectangularAreaChecksum` (off in release builds). Otherwise the
+        // answer is always 0000, so programs that wait for a response do not stop.
+        if options.enableRectangularAreaChecksum && (tdel?.isProcessTrusted(source: self) ?? false) && pars.count > 2 {
             if let (top, left, bottom, right) = getRectangleFromRequest(pars [2...]) {
                 for row in top...bottom {
                     let line = buffer.lines [row+buffer.yBase]
@@ -4848,8 +4852,10 @@ open class Terminal {
                         let cell = line.packedView(at: col)
                         let text = cell.code == 0 ? " " : cell.getText()
                         
+                        // Wrapping: a screen of high code points (for example
+                        // U+10FFFD) overflowed UInt32 and trapped.
                         for scalar in text.unicodeScalars {
-                            checksum += scalar.value
+                            checksum &+= scalar.value
                         }
                     }
                 }

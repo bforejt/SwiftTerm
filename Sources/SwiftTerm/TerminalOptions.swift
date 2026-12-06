@@ -206,6 +206,26 @@ public struct TerminalOptions: Sendable {
         get { max(0, storedKittyClipboardMaximumAliases) }
         set { storedKittyClipboardMaximumAliases = newValue }
     }
+    /// Answer DECRQCRA (Request Checksum of Rectangular Area, `CSI Pi ; Pg ; Pt ; Pl ; Pb ; Pr * y`)
+    /// with the real checksum of the screen contents.
+    ///
+    /// DECRQCRA lets the application that runs in the terminal read back the screen:
+    /// a program can request the checksum of each cell, one at a time, and get the
+    /// text on the screen, including text that a different program wrote.
+    ///
+    /// When this is false, the terminal answers each request with a checksum of
+    /// zero, so an application that waits for a response does not stop.
+    /// The default is true in debug builds and false in release builds, as in
+    /// upstream main (63621ed). The ``TerminalDelegate/isProcessTrusted(source:)``
+    /// check also applies.
+    public var enableRectangularAreaChecksum: Bool = TerminalOptions.defaultEnableRectangularAreaChecksum
+
+    #if DEBUG
+    static let defaultEnableRectangularAreaChecksum = true
+    #else
+    static let defaultEnableRectangularAreaChecksum = false
+    #endif
+
     private var storedKittyClipboardWriteLimitBytes: Int
     private var storedKittyClipboardMaximumRepresentations: Int
     private var storedKittyClipboardMaximumAliases: Int
