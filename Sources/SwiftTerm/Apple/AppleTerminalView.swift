@@ -5454,6 +5454,10 @@ extension TerminalView {
     public func resize (cols: Int, rows: Int)
     {
         let cellPixels = currentCellPixelSize()
+        // FalconTerm fork: as in processSizeChange, counts a live resize queued
+        // (or a frame took) are older than these; without this the next frame
+        // put them back over the host's or the font change's grid.
+        renderOwner.mailbox.dropQueuedSize()
         withTerminal { terminal in
             terminal.resize(
                 cols: cols,
