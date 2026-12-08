@@ -461,6 +461,19 @@ public struct TerminalOptions: Sendable {
     /// Accept OSC 8 hyperlinks. The default is true.
     /// Set this to false to keep implicit URL and path detection only.
     public var enableOsc8Hyperlinks: Bool
+    /// The most OSC 8 hyperlink payloads one terminal holds at once, or nil for
+    /// no limit (the default).
+    ///
+    /// Payload codes are 16-bit and shared by every terminal in the process, so
+    /// one terminal whose buffers keep about 65,000 distinct links (one per line
+    /// of a long scrollback) leaves none for the others. With a limit, a terminal
+    /// at it collects the payloads it no longer shows; if it is still at the
+    /// limit, a new link prints as plain text in that terminal only. A link
+    /// still in the terminal's reuse cache (1,024 slots, by payload hash) keeps
+    /// resolving; a held link whose slot another link took counts as new. At
+    /// the limit, a flood of distinct links runs one collection per 257 links,
+    /// as code exhaustion does. (FalconTerm fork.)
+    public var maximumHyperlinkPayloads: Int? = nil
     /// Answer DECRQCRA (Request Checksum of Rectangular Area, `CSI Pi ; Pg ; Pt ; Pl ; Pb ; Pr * y`)
     /// with the real checksum of the screen contents.
     ///

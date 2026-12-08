@@ -4027,8 +4027,28 @@ open class Terminal {
                 self.activeHyperlink = .resolved(atom)
                 return atom
             }
+            var collected = false
             if payloads.count >= payloads.collectAtCount {
                 garbageCollectPayload()
+                collected = true
+            }
+            // FalconTerm fork: a terminal at its limit spends no more of the
+            // process-wide codes (`TerminalOptions.maximumHyperlinkPayloads`).
+            if let limit = options.maximumHyperlinkPayloads, payloads.count >= limit {
+                if payloads.linksUntilCollectRetry == 0 {
+                    if !collected {
+                        garbageCollectPayload()
+                    }
+                    if payloads.count >= limit {
+                        payloads.linksUntilCollectRetry = 256
+                    }
+                } else {
+                    payloads.linksUntilCollectRetry -= 1
+                }
+                if payloads.count >= limit {
+                    self.activeHyperlink = .unavailable
+                    return nil
+                }
             }
             var made = makePayload(value: payload)
             if made == nil {
