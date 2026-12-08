@@ -5478,7 +5478,8 @@ open class Terminal {
                         let text = cell.code == 0 ? " " : cell.getText()
                         
                         for scalar in text.unicodeScalars {
-                            checksum += scalar.value
+                            // FalconTerm fork: wrap. A screen of U+10FFFD overflows UInt32 and `+=` traps.
+                            checksum &+= scalar.value
                         }
                     }
                 }
